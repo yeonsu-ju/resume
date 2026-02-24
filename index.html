@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minishell - sungjinwi 기여 분석</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap');
+
+    /* ============================================================
+       CSS 변수 – 단순 리포트 팔레트
+    ============================================================ */
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8f9fa;
+      --border: #e2e5e9;
+      --border-hi: #cbd0d5;
+      --text: #1a1a1a;
+      --dim: #4a5568;
+      --muted: #718096;
+      --accent: #2563eb;
+      --accent-light: #dbeafe;
+      --heading: #111827;
+    }
+
+    /* ============================================================
+       리셋 & 기본
+    ============================================================ */
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    html { scroll-behavior:smooth; }
+
+    body {
+      font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      font-size:16px;
+      color:var(--text);
+      line-height:1.8;
+      min-height:100vh;
+      background:var(--bg);
+    }
+    body::after { content:none; }
+
+    /* ============================================================
+       스크롤바
+    ============================================================ */
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-track { background:#f1f1f1; }
+    ::-webkit-scrollbar-thumb { background:#c1c1c1; border-radius:3px; }
+
+    /* ============================================================
+       링크
+    ============================================================ */
+    a {
+      color:var(--accent);
+      text-decoration:none;
+      transition:color .15s;
+    }
+    a:hover {
+      color:#1d4ed8;
+      text-decoration:underline;
+    }
+
+    /* ============================================================
+       레이아웃 래퍼
+    ============================================================ */
+    .wrap {
+      max-width:1200px;
+      margin:0 auto;
+      padding:40px 32px 80px;
+      display:grid;
+      grid-template-columns:240px 1fr;
+      gap:32px;
+      align-items:start;
+    }
+
+    /* ============================================================
+       TOC 사이드바
+    ============================================================ */
+    .toc {
+      position:sticky;
+      top:24px;
+      height:fit-content;
+      background:var(--bg-subtle);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:20px 18px 22px;
+    }
+    .toc::before, .toc::after { content:none; }
+    .toc h3 {
+      font-size:11px;
+      font-weight:700;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      color:var(--muted);
+      margin-bottom:14px;
+    }
+    .toc ol { list-style:none; counter-reset:toc; }
+    .toc li { counter-increment:toc; margin:1px 0; }
+    .toc li a {
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 10px;
+      border-radius:6px;
+      font-size:14px;
+      font-weight:500;
+      color:var(--dim);
+      transition:background .15s, color .15s;
+    }
+    .toc li a::before {
+      content:counter(toc,decimal-leading-zero);
+      font-family:'Fira Code',monospace;
+      font-size:11px;
+      color:var(--muted);
+      min-width:20px;
+      flex-shrink:0;
+    }
+    .toc li a:hover {
+      background:var(--accent-light);
+      color:var(--accent);
+      text-decoration:none;
+    }
+
+    /* ============================================================
+       콘텐츠 영역
+    ============================================================ */
+    .content { min-width:0; }
+
+    /* ============================================================
+       HERO 섹션
+    ============================================================ */
+    .hero {
+      position:relative;
+      border-radius:8px;
+      padding:0;
+      margin-bottom:24px;
+      border:1px solid var(--border);
+      background:var(--bg-subtle);
+    }
+    .hero::before, .hero::after { content:none; }
+    .hero > * { position:relative; }
+
+    .hero h1 {
+      font-size:28px;
+      font-weight:800;
+      line-height:1.3;
+      color:var(--heading);
+      padding:32px 32px 0;
+    }
+    .hero h1 .author-name {
+      font-family:'Fira Code',monospace;
+      font-weight:700;
+      color:var(--accent);
+      letter-spacing:.01em;
+    }
+    .hero p {
+      font-size:15px;
+      line-height:1.6;
+      margin-bottom:0;
+      padding:0 32px;
+      color:var(--dim);
+    }
+    .hero p:first-of-type {
+      margin-top:12px;
+      background:var(--accent-light);
+      border:1px solid #bfdbfe;
+      border-radius:6px;
+      padding:6px 14px;
+      font-family:'Fira Code',monospace;
+      font-size:13px;
+      color:var(--accent);
+      margin-left:32px;
+      margin-right:32px;
+      width:fit-content;
+    }
+    .hero p:last-of-type {
+      margin-top:8px;
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    .meta-grid {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+      gap:12px;
+      margin:20px 32px 0;
+    }
+    .meta-box {
+      background:var(--bg);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:16px 18px;
+    }
+    .meta-box::before { content:none; }
+    .meta-box:hover { border-color:var(--border-hi); }
+    .meta-box b {
+      display:block;
+      font-size:11px;
+      font-weight:700;
+      letter-spacing:.1em;
+      text-transform:uppercase;
+      color:var(--muted);
+      margin-bottom:4px;
+    }
+    .meta-box span {
+      font-size:20px;
+      font-weight:800;
+      color:var(--heading);
+      display:block;
+      line-height:1.3;
+    }
+
+    .hero .foot {
+      margin:16px 0 0;
+      padding:12px 32px 20px;
+      background:var(--bg);
+      border-top:1px solid var(--border);
+      border-radius:0 0 8px 8px;
+      font-size:14px;
+      color:var(--dim);
+      line-height:1.7;
+    }
+
+    /* ============================================================
+       섹션 카드
+    ============================================================ */
+    .section {
+      position:relative;
+      background:var(--bg);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:0;
+      margin-top:20px;
+      overflow:hidden;
+    }
+    .section::before { content:none; }
+
+    .section h2 {
+      font-size:15px;
+      font-weight:700;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      color:var(--heading);
+      margin:0;
+      padding:16px 24px;
+      background:var(--bg-subtle);
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .section h2::before { content:none; }
+
+    .section > *:not(h2) {
+      margin-left:20px;
+      margin-right:20px;
+    }
+
+    .section-intro {
+      font-size:15px;
+      color:var(--dim);
+      line-height:1.7;
+      margin-top:16px;
+      margin-bottom:14px;
+      padding:10px 16px;
+      border-left:3px solid var(--accent);
+      background:var(--accent-light);
+      border-radius:0 6px 6px 0;
+    }
+
+    /* ============================================================
+       카드 (사례 article)
+    ============================================================ */
+    .card {
+      background:var(--bg);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:20px 22px;
+      margin-top:12px;
+      margin-bottom:12px;
+      border-left:3px solid var(--accent);
+    }
+    .card::before { content:none; }
+    .card:hover {
+      border-color:var(--border-hi);
+      border-left-color:var(--accent);
+    }
+    .card h3 {
+      font-size:17px;
+      font-weight:700;
+      color:var(--heading);
+      margin-bottom:12px;
+      line-height:1.4;
+    }
+
+    /* ============================================================
+       Step 항목
+    ============================================================ */
+    .step {
+      margin:6px 0;
+      padding:10px 16px;
+      border-radius:6px;
+      font-size:15px;
+      line-height:1.65;
+      position:relative;
+      border:1px solid transparent;
+    }
+    .step:hover { transform:none; }
+    .step b {
+      font-weight:700;
+      font-size:11px;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      display:inline-block;
+      margin-right:6px;
+      vertical-align:middle;
+    }
+
+    .problem, .try, .solve, .result {
+      background:var(--bg-subtle);
+      border:1px solid var(--border);
+      border-left:3px solid #94a3b8;
+    }
+    .problem::before, .try::before, .solve::before, .result::before { content:none; }
+    .step { padding-left:16px; }
+    .problem b, .try b, .solve b, .result b {
+      color:var(--dim);
+      background:#e2e8f0;
+      padding:2px 8px;
+      border-radius:3px;
+      font-size:11px;
+    }
+
+    /* ============================================================
+       Details / Summary
+    ============================================================ */
+    details {
+      margin-top:10px;
+      border:1px solid var(--border);
+      border-radius:6px;
+      overflow:hidden;
+    }
+    details[open] {
+      border-color:var(--border-hi);
+    }
+    summary {
+      cursor:pointer;
+      padding:8px 14px;
+      font-size:13px;
+      font-weight:600;
+      letter-spacing:.04em;
+      color:var(--muted);
+      background:var(--bg-subtle);
+      list-style:none;
+      display:flex;
+      align-items:center;
+      gap:6px;
+      user-select:none;
+      transition:background .15s;
+    }
+    summary::-webkit-details-marker { display:none; }
+    summary::before {
+      content:'▶';
+      font-size:8px;
+      color:var(--muted);
+      transition:transform .2s;
+      flex-shrink:0;
+    }
+    details[open] summary::before { transform:rotate(90deg); }
+    summary:hover {
+      background:#edf2f7;
+      color:var(--text);
+    }
+    details > *:not(summary) {
+      padding:12px 16px;
+      border-top:1px solid var(--border);
+      background:var(--bg);
+    }
+
+    /* ============================================================
+       커밋 리스트
+    ============================================================ */
+    .commit-list { list-style:none; }
+    .commit-list li {
+      display:flex;
+      align-items:flex-start;
+      gap:8px;
+      padding:6px 0;
+      font-size:13px;
+      color:var(--dim);
+      border-bottom:1px solid #f1f3f5;
+      line-height:1.5;
+    }
+    .commit-list li:last-child { border-bottom:none; }
+    .commit-list li a {
+      font-family:'Fira Code',monospace;
+      font-size:12px;
+      color:var(--accent);
+      background:var(--accent-light);
+      padding:2px 6px;
+      border-radius:4px;
+      white-space:nowrap;
+      flex-shrink:0;
+      border:1px solid #bfdbfe;
+    }
+    .commit-list li a:hover {
+      background:#bfdbfe;
+      text-decoration:none;
+    }
+
+    /* ============================================================
+       파일 목록
+    ============================================================ */
+    .files {
+      font-family:'Fira Code',ui-monospace,monospace;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.6;
+      margin-top:8px;
+      padding:8px 12px;
+      background:var(--bg-subtle);
+      border-radius:4px;
+      border:1px solid var(--border);
+    }
+
+    /* ============================================================
+       뱃지
+    ============================================================ */
+    .badge {
+      display:inline-flex;
+      align-items:center;
+      font-size:11px;
+      font-weight:700;
+      letter-spacing:.06em;
+      padding:2px 9px;
+      border-radius:999px;
+      margin-right:4px;
+      flex-shrink:0;
+      vertical-align:middle;
+    }
+    .verified {
+      background:#dcfce7;
+      color:#16a34a;
+      border:1px solid #bbf7d0;
+    }
+    .inferred {
+      background:#fef3c7;
+      color:#d97706;
+      border:1px solid #fde68a;
+    }
+
+    /* ============================================================
+       Foot 박스
+    ============================================================ */
+    .foot {
+      margin-top:14px;
+      margin-bottom:4px;
+      padding:12px 16px;
+      border-radius:6px;
+      background:var(--bg-subtle);
+      border:1px solid var(--border);
+      border-left:3px solid var(--accent);
+      font-size:14px;
+      color:var(--dim);
+      line-height:1.7;
+    }
+    .foot .badge { margin:0 3px; }
+
+    /* ============================================================
+       인라인 코드
+    ============================================================ */
+    code {
+      font-family:'Fira Code',ui-monospace,monospace;
+      font-size:13px;
+      background:#f1f5f9;
+      color:#334155;
+      padding:2px 7px;
+      border-radius:4px;
+      border:1px solid #e2e8f0;
+    }
+
+    /* ============================================================
+       전체 설계 철학 섹션
+    ============================================================ */
+    #principle .step {
+      margin-top:8px;
+      margin-bottom:8px;
+    }
+    #principle .step b { font-size:12px; }
+
+    /* ============================================================
+       섹션 내부 마지막 요소 하단 여백
+    ============================================================ */
+    .section > .card:last-child,
+    .section > .foot:last-child,
+    .section > .step:last-child {
+      margin-bottom:24px;
+    }
+
+    /* ============================================================
+       반응형
+    ============================================================ */
+    @media (max-width:980px) {
+      .wrap {
+        grid-template-columns:1fr;
+        padding:20px 16px 60px;
+        gap:16px;
+      }
+      .toc { position:static; }
+      .hero h1 { font-size:22px; padding:24px 20px 0; }
+      .hero p:first-of-type { margin-left:20px; margin-right:20px; }
+      .meta-grid { margin:14px 20px 0; }
+      .hero .foot { padding:12px 20px 18px; }
+      .section h2 { font-size:13px; }
+      .section > *:not(h2) { margin-left:14px; margin-right:14px; }
+      .card { padding:14px 16px; }
+    }
+
+    /* 인쇄 */
+    @media print {
+      body { background:#fff; }
+      .toc { display:none; }
+      .wrap { grid-template-columns:1fr; padding:0; }
+      .section, .hero, .card { break-inside:avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="toc">
+      <h3>목차</h3>
+      <ol>
+        <li><a href="#overview">개요</a></li>
+        <li><a href="#input">Readline/입력 처리</a></li>
+        <li><a href="#lexer">렉서/토크나이저</a></li>
+        <li><a href="#signal">Signal 처리</a></li>
+        <li><a href="#exec">fork/execve 실행 경로</a></li>
+        <li><a href="#pipe">pipe/dup2 FD 연결</a></li>
+        <li><a href="#heredoc">redirection/heredoc</a></li>
+        <li><a href="#builtin">내장 명령어 (builtin)</a></li>
+        <li><a href="#resource">메모리/자원 정리</a></li>
+        <li><a href="#error">오류 메시지/종료코드</a></li>
+        <li><a href="#precheck">parent 사전 검증 패턴</a></li>
+        <li><a href="#principle">전체 설계 철학</a></li>
+      </ol>
+    </aside>
+
+    <main class="content">
+      <section id="overview" class="hero">
+        <h1>Minishell - <span class="author-name">sungjinwi</span> 기여 분석</h1>
+        <p>대상: <code>yeosu-bambada/minishell</code> / 기준 author: <code>sungjinwi &lt;0202wsj@gmail.com&gt;</code></p>
+        <div class="meta-grid">
+          <div class="meta-box"><b>기간</b><span>2024-09-21 ~ 2025-02-09</span></div>
+          <div class="meta-box"><b>전체 커밋</b><span>118 commits</span></div>
+          <div class="meta-box"><b>본인 커밋</b><span>약 80 commits</span></div>
+          <div class="meta-box"><b>코드 변경량</b><span>+6,665 / -4,075</span></div>
+        </div>
+        <div class="foot">
+          라벨 규칙: <span class="badge verified">확실</span>커밋 메시지/변경 diff로 직접 확인 가능한 내용,
+          <span class="badge inferred">추정</span>코드 변화 방향으로는 강하게 뒷받침되지만 재현 맥락의 일부가 간접 추론인 내용.
+        </div>
+      </section>
+
+      <!-- ========== 1. Readline/입력 처리 ========== -->
+      <section id="input" class="section">
+        <h2>1) Readline/입력 처리</h2>
+        <p class="section-intro">인터랙티브/비인터랙티브 입력 경계를 분리하고, 제어문자 처리 흐름을 안정화한 사례.</p>
+
+        <article class="card">
+          <h3>사례 A - 제어문자(Ctrl-C/Ctrl-D/Ctrl-\) 처리 명시화</h3>
+          <div class="step problem"><b>문제:</b> 입력 루프에서 Ctrl-C/Ctrl-D 처리 규칙이 분명하지 않아 프롬프트 복구가 흔들리고, Ctrl-\ 시 core dump가 발생할 수 있었음.</div>
+          <div class="step try"><b>시도:</b> 제어문자 처리 로직을 <code>control_char.c</code>로 분리하고 메인 루프와 결합.</div>
+          <div class="step solve"><b>해결:</b> <code>sigaction</code> 기반 SIGINT 핸들러로 프롬프트 재출력, SIGQUIT은 SIG_IGN으로 무시, EOF(Ctrl-D) 시 <code>exit</code> 메시지 출력 후 종료 흐름을 명시적으로 정리.</div>
+          <div class="step result"><b>효과:</b> 인터럽트 입력에서 라인 정리 및 재입력 동작이 bash와 동일하게 일관화됨.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/855bfe31" target="_blank">855bfe3</a> - FEAT : control characters handle (ctrl + c, d, \) done</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/da60bed8" target="_blank">da60bed</a> - FIX : struct sigaction problem fixed</li>
+            </ul>
+            <div class="files">srcs/control_char.c (신규 28줄), srcs/minishell.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - isatty 분기 기반 입력 소스 분리</h3>
+          <div class="step problem"><b>문제:</b> 비대화형 입력(pipe/redirect)에서도 <code>readline</code> 중심 처리 시 프롬프트 출력 및 시그널 동작이 부자연스러움.</div>
+          <div class="step solve"><b>해결:</b> <code>isatty(0)</code>가 false면 <code>get_next_line(0)</code>으로 라인 읽기, true면 <code>readline("&gt;$ ")</code> 사용하도록 분기.</div>
+          <div class="step result"><b>효과:</b> <code>echo "ls | cat" | ./minishell</code> 같은 배치/파이프 입력에서 루프 안정성 개선, 테스터 재현성이 높아짐.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/62dbca5e" target="_blank">62dbca5</a> - FEAT : p is gnl(0) when isatty == 0 else readline("&gt;$")</li>
+            </ul>
+            <div class="files">srcs/minishell.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - readline 호출 전 상태 초기화</h3>
+          <div class="step problem"><b>문제:</b> 이전 명령의 파싱 상태(<code>p_info</code>), 토큰 리스트, argv 등이 정리되지 않은 채 다음 readline으로 진입하여 이중 렉서 호출, 메모리 누수 발생.</div>
+          <div class="step solve"><b>해결:</b> <code>free_before_readline</code>(이후 <code>reset_before_readline</code>으로 개명) 함수를 도입하여 매 루프 시작 시 argv, paths, input, p_info를 일괄 초기화.</div>
+          <div class="step result"><b>효과:</b> 반복 실행 시 이전 상태 잔류로 인한 이중 처리·메모리 누수 제거.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/a2297d40" target="_blank">a2297d4</a> - FEAT : argv, paths, input into msh && add free_before_readline fn</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/db5e23e4" target="_blank">db5e23e</a> - FIX : free_before_readline fn || double lexer call || pipe_lst with cnt==0 || free argv after filter</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/f5acf217" target="_blank">f5acf21</a> - FIX : reset p_info after one tkn || rename free_before_readline to reset_before_readline</li>
+            </ul>
+            <div class="files">srcs/minishell.c, include/minishell.h</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 2. 렉서/토크나이저 ========== -->
+      <section id="lexer" class="section">
+        <h2>2) 렉서/토크나이저</h2>
+        <p class="section-intro">입력 문자열을 WORD/REDIR/PIPE 토큰으로 분리하고, 따옴표·구문 오류를 처리하는 렉서를 단계적으로 구축.</p>
+
+        <article class="card">
+          <h3>사례 A - 토크나이저 초기 구현 및 구조 진화</h3>
+          <div class="step problem"><b>문제:</b> 입력 파싱을 위한 토큰화 구조가 부재하여 실행기와 직접 연결할 수 없었음.</div>
+          <div class="step try"><b>시도:</b> 초기 단순 linked list → 이중 연결 리스트 + 비트 연산 기반 타입 구분으로 점진 진화.</div>
+          <div class="step solve"><b>해결:</b> <code>WORD</code>, <code>REDIR</code>, <code>PIPE</code> 타입을 비트 플래그로 구분하는 이중 연결 리스트 토큰 노드 구조체 도입. 렉서 함수를 <code>lexer.c</code>, <code>lexer_addtkn.c</code>, <code>lexer_utils.c</code>로 분리.</div>
+          <div class="step result"><b>효과:</b> 토큰 순회·삽입·삭제가 O(1)로 가능해지고, 타입 판별이 비트 연산으로 통일됨.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/f5f9c892" target="_blank">f5f9c89</a> - WIP : init lexer</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/26697c2f" target="_blank">26697c2</a> - WIP : tokenize to linked list type: WORD REDIR PIPE</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/a77c6dc7" target="_blank">a77c6dc</a> - CHANGE : token node struct & type enum changed, token updated to double linked list, type can be noticed by bit operator</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/e1142611" target="_blank">e114261</a> - REFACTOR : split lexer funcs & update token type</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/94ad3e78" target="_blank">94ad3e7</a> - REFACTOR : put cmd_cnt in t_msh, separate lexer.c</li>
+            </ul>
+            <div class="files">srcs/lexer.c, srcs/lexer_addtkn.c, srcs/lexer_utils.c, include/minishell.h, include/types.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - 렉서 버그 수정: 할당(=) vs 비교(==) 오류</h3>
+          <div class="step problem"><b>문제:</b> 렉서에서 비교 연산자(<code>==</code>)를 사용해야 할 곳에 할당 연산자(<code>=</code>)를 사용하여 토큰 분류가 잘못됨 (issue #3).</div>
+          <div class="step solve"><b>해결:</b> 해당 조건문의 <code>=</code>을 <code>==</code>로 수정.</div>
+          <div class="step result"><b>효과:</b> 토큰 타입 판별 정확도 복원.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/4d61068a" target="_blank">4d61068</a> - [FIX] : lexer issue #3 solved, eq 연산자 (==) 가 아닌 할당 (=)으로 잘못되있었음</li>
+            </ul>
+            <div class="files">srcs/lexer.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - 구문 오류 메시지 구현</h3>
+          <div class="step problem"><b>문제:</b> 불완전한 따옴표, 잘못된 리다이렉션 위치 등의 구문 오류가 무시되거나 실행기까지 전파되어 예측 불가능한 동작 발생.</div>
+          <div class="step try"><b>시도:</b> 구문 검사를 별도 모듈(<code>syntax_err.c</code>)로 분리하고, 렉서 단계에서 invalid quote를 탐지.</div>
+          <div class="step solve"><b>해결:</b> 파이프 뒤 빈 토큰, 연속 리다이렉션 연산자, 닫히지 않은 따옴표를 검출하고 bash 형식의 에러 메시지(<code>syntax error near unexpected token</code>)를 출력한 뒤 실행을 중단. 종료코드 258 반환.</div>
+          <div class="step result"><b>효과:</b> bash와 동일한 구문 오류 메시지·종료코드를 재현, 후속 실행 단계의 방어 코드 필요성 감소.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/0bef444f" target="_blank">0bef444</a> - FEAT : invalid quote & exit with g_signum</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/47ca38dc" target="_blank">47ca38d</a> - FEAT : implement syntax err_msg (154줄 변경, 4파일)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/af1d9050" target="_blank">af1d905</a> - FEAT : syntax error with heredoc pseudo code</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/23bb73b0" target="_blank">23bb73b</a> - FIX : ambiguous after first tkn & syntax error condition & do_redi errmsg</li>
+            </ul>
+            <div class="files">srcs/syntax_err.c, srcs/lexer.c, srcs/minishell.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 D - ambiguous redirect 탐지 및 word splitting</h3>
+          <div class="step problem"><b>문제:</b> 환경변수 확장 후 리다이렉션 대상이 빈 문자열이나 공백 포함 문자열이 되면 <code>ambiguous redirect</code> 오류를 내야 하지만 탐지되지 않았음.</div>
+          <div class="step solve"><b>해결:</b> 리다이렉션 리스트(<code>r_lst</code>)에 <code>ambig_flag</code>를 추가하여 환경변수 확장 결과가 ambiguous한지 사전 표시. word splitting 경우를 처리하여 <code>export</code> 같은 특수 케이스에서는 분할하지 않도록 분기.</div>
+          <div class="step result"><b>효과:</b> <code>echo hello > $EMPTY_VAR</code> 같은 케이스에서 bash와 동일한 에러 메시지 출력.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5452f754" target="_blank">5452f75</a> - FEAT : check ambiguous first || initialize paths || clear redi_lst</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b4973cc6" target="_blank">b4973cc</a> - FIX : add ambig flag to r_lst & check redirection err at parent</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/6dfb2a73" target="_blank">6dfb2a7</a> - WIP : fix word splitting case</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/ed6fb273" target="_blank">ed6fb27</a> - FEAT : no split when special export case</li>
+            </ul>
+            <div class="files">srcs/execute.c, srcs/redirection.c, srcs/mk_path_argv.c, include/types.h</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 3. Signal 처리 ========== -->
+      <section id="signal" class="section">
+        <h2>3) Signal 처리</h2>
+        <p class="section-intro">interactive/execution/heredoc 세 가지 컨텍스트를 분리해 SIGINT/SIGQUIT 처리 일관성을 확보한 흐름.</p>
+
+        <article class="card">
+          <h3>사례 A - 시그널 API 기반 정비</h3>
+          <div class="step problem"><b>문제:</b> <code>sigaction</code> 사용 전제가 불안정하면 컴파일/런타임 동작이 흔들릴 수 있음.</div>
+          <div class="step solve"><b>해결:</b> 헤더 전처리 매크로 정비로 시그널 API 사용 환경을 고정.</div>
+          <div class="step result"><b>효과:</b> 이후 시그널 핸들러 리팩터링을 진행할 수 있는 기반 확보.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/da60bed8" target="_blank">da60bed</a> - FIX : struct sigaction problem fixed</li>
+            </ul>
+            <div class="files">include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - 시그널 종료코드(128+signum) 반영</h3>
+          <div class="step problem"><b>문제:</b> 자식이 시그널로 종료된 경우 부모 exit code 반영이 일관적이지 않았음. <code>g_signum</code>과 <code>waitpid</code> 결과의 우선순위가 불명확.</div>
+          <div class="step try"><b>시도:</b> wait status 처리 로직을 재정리하고 파이프 종료 처리와 함께 맞춤.</div>
+          <div class="step solve"><b>해결:</b> <code>WIFSIGNALED</code>, <code>WTERMSIG</code> 기반으로 <code>128 + signal</code> 규칙 적용. <code>g_signum</code>을 확인하여 heredoc/실행 중 시그널 발생 시 적절한 코드 반영.</div>
+          <div class="step result"><b>효과:</b> <code>$?</code>가 bash 종료코드 규칙과 일치하여 디버깅 예측성 향상.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/fbc70095" target="_blank">fbc7009</a> - FIX : exit_code update when exit by signal</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/38ca2a51" target="_blank">38ca2a5</a> - FIX : exit code update with g_signum & hdc, exe sigint handler set to SIG_IGN (41줄 변경)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/92c2d6c0" target="_blank">92c2d6c</a> - FIX : setenv when unset PWD & condition for nonlast cmd exit with signal</li>
+            </ul>
+            <div class="files">srcs/signal.c, srcs/minishell.c, srcs/pipe.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - heredoc 전용 시그널 핸들러 분리</h3>
+          <div class="step problem"><b>문제:</b> heredoc 입력 중 Ctrl+C를 누르면 일반 시그널 핸들러가 동작하여 프롬프트 재출력 등 부적절한 동작이 발생.</div>
+          <div class="step solve"><b>해결:</b> <code>signal_hdc.c</code>를 분리하여 heredoc 전용 SIGINT 핸들러를 구현. heredoc 진입 시 핸들러 교체, heredoc 종료 시 원래 핸들러로 복원. 실행 중에는 <code>SIG_IGN</code>으로 부모의 SIGINT를 무시.</div>
+          <div class="step result"><b>효과:</b> heredoc 중 Ctrl+C 시 안전하게 heredoc만 중단하고 셸 프롬프트로 복귀. 자식 실행 중 부모가 시그널에 의해 종료되는 문제 방지.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5cc15a87" target="_blank">5cc15a8</a> - FEAT : check_heredoc at parent && REFACTOR: signal handle (14파일, +157/-123줄)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/8266bad1" target="_blank">8266bad</a> - FEAT : set child signal default & heredoc implementation</li>
+            </ul>
+            <div class="files">srcs/signal_hdc.c (신규 19줄), srcs/signal.c, srcs/heredoc.c, srcs/execute.c</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 4. fork/execve 실행 경로 ========== -->
+      <section id="exec" class="section">
+        <h2>4) fork/execve 실행 경로</h2>
+        <p class="section-intro">실행 엔진 골격에서 실제 execve 경로까지 단계적으로 연결하고, PATH 탐색·에러 분기를 체계화한 과정.</p>
+
+        <article class="card">
+          <h3>사례 A - 실행 엔진 초기 골격 수립 (92줄)</h3>
+          <div class="step problem"><b>문제:</b> 명령 실행 루프와 파이프/자식 분기 구조가 초기 단계에서 부재.</div>
+          <div class="step solve"><b>해결:</b> <code>execute.c</code>에 heredoc 선처리 → cmd 개수 기반 fork 루프 → 자식/부모 분기 스텁 구조를 92줄로 구현.</div>
+          <div class="step result"><b>효과:</b> 실행 파이프라인의 메인 프레임이 고정되어 후속 개선(파이프, 리다이렉션, builtin 분기)이 가능해짐.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/44e2858c" target="_blank">44e2858</a> - FEAT : execute cmd initial commit (92줄 신규)</li>
+            </ul>
+            <div class="files">srcs/execute.c (신규)</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - PATH 탐색 기반 execve 경로 구축</h3>
+          <div class="step problem"><b>문제:</b> 사용자가 입력한 명령어를 PATH 환경변수에서 찾아 실행하는 로직이 부재.</div>
+          <div class="step try"><b>시도:</b> <code>mk_path_argv.c</code>에서 PATH를 <code>:</code>로 분할, 각 경로에 명령어를 붙여 <code>access</code>로 실행 가능 여부를 확인.</div>
+          <div class="step solve"><b>해결:</b> PATH 배열 생성 → argv 구성 → <code>execve</code> 루프(성공할 때까지 다음 경로 시도)를 일관된 함수 경로로 통합. <code>argv[0]</code>가 절대/상대 경로인 경우 PATH 탐색 없이 직접 실행.</div>
+          <div class="step result"><b>효과:</b> <code>ls</code>, <code>/bin/ls</code>, <code>./script.sh</code> 모두 정상 실행. PATH 탐색-실행 실패-다음 경로 시도의 흐름이 명확해짐.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/399b8c30" target="_blank">399b8c3</a> - WIP : implement execve</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/6aaafb61" target="_blank">6aaafb6</a> - FIX : execute.c (call set_path() if argv[0] exist) & refactor for norminette</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/6fe10bb4" target="_blank">6fe10bb</a> - FIX : set_path-> get_path error</li>
+            </ul>
+            <div class="files">srcs/mk_path_argv.c, srcs/mk_path_argv_utils.c, srcs/execute.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - builtin 단독 실행 분기 (filter_one)</h3>
+          <div class="step problem"><b>문제:</b> <code>cd</code>, <code>export</code>, <code>exit</code> 같은 builtin은 셸 프로세스 자체의 상태를 바꿔야 하므로 자식 프로세스에서 실행하면 안 됨. 파이프라인 중 하나일 때만 자식에서 실행해야 함.</div>
+          <div class="step solve"><b>해결:</b> <code>filter_only_one</code> 함수를 추출하여, 파이프가 없는 단독 builtin인 경우 fork 없이 부모에서 직접 실행. 파이프라인 내 builtin은 자식에서 실행하도록 분기.</div>
+          <div class="step result"><b>효과:</b> <code>cd /tmp</code> 후 <code>pwd</code>가 올바르게 <code>/tmp</code>를 출력. <code>export VAR=val</code>이 현재 셸 환경에 반영됨.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/16e03e1b" target="_blank">16e03e1</a> - REFACTOR : extract filter only one builtin fn from minishell.c && fix add_history condition</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/0f9e6880" target="_blank">0f9e688</a> - REFACTOR : extract execution fns from minishell.c</li>
+            </ul>
+            <div class="files">srcs/minishell.c, srcs/builtin/builtin_exe.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 D - 실행 파일 유효성 검사 분리 (check_executable)</h3>
+          <div class="step problem"><b>문제:</b> 디렉터리를 실행하려 하거나, 존재하지 않는 파일, 권한 없는 파일의 에러 메시지와 종료코드가 구분되지 않았음.</div>
+          <div class="step solve"><b>해결:</b> <code>check_executable.c</code>에서 <code>stat</code>으로 디렉터리 여부, <code>access</code>로 존재/실행 권한을 순차 검사. 디렉터리면 <code>Is a directory</code>(126), 미존재면 <code>No such file or directory</code>(127), 권한 없으면 <code>Permission denied</code>(126)를 출력.</div>
+          <div class="step result"><b>효과:</b> 실패 원인이 에러 메시지로 즉시 파악 가능. bash 테스터 기대값과 일치.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/7b20bbff" target="_blank">7b20bbf</a> - FIX : is_directory | command not found</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/100fed3d" target="_blank">100fed3</a> - FEAT : exe err_msg with path</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b8ffef18" target="_blank">b8ffef1</a> - FIX : check exe_err at parent && double free fst_path && ctrl_flag uninitialized (7파일, +77/-36줄)</li>
+            </ul>
+            <div class="files">srcs/check_executable.c, srcs/exe_err.c, srcs/execute.c</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 5. pipe/dup2 FD 연결 ========== -->
+      <section id="pipe" class="section">
+        <h2>5) pipe/dup2 FD 연결</h2>
+        <p class="section-intro">다중 파이프에서 FD 매핑 오류를 줄이기 위해 자료구조를 교체하고 인덱스 기반 접근으로 수렴.</p>
+
+        <article class="card">
+          <h3>사례 A - 다중 파이프 연결 오류 수정</h3>
+          <div class="step problem"><b>문제:</b> <code>cat | cat | ls</code> 같은 연속 파이프에서 FD 전달 실패 발생. 인접하지 않은 명령어 간에 파이프가 잘못 연결됨.</div>
+          <div class="step try"><b>시도:</b> cmd index 기반 분기와 파이프 리스트 도입으로 연결 규칙 정리.</div>
+          <div class="step solve"><b>해결:</b> 자식에서 <code>dup2</code> 대상을 명령 위치(첫 번째/중간/마지막) 기준으로 계산하도록 변경. 사용하지 않는 파이프 fd를 모두 close.</div>
+          <div class="step result"><b>효과:</b> 다단 파이프 체인의 기본 동작이 복원됨.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/dc8b6177" target="_blank">dc8b617</a> - FIX : pipeline with only nearby cmd, you can do cat | cat | ls</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/1c4fa6d0" target="_blank">1c4fa6d</a> - FIX : cd ++argument & fork before pipeline</li>
+            </ul>
+            <div class="files">srcs/minishell.c, srcs/execute.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - pipe 저장구조 linked list -> int** 전환</h3>
+          <div class="step problem"><b>문제:</b> linked list 기반 파이프 접근은 인덱싱이 복잡하고 포인터 이동 실수를 유발. pid 관리도 동일한 문제.</div>
+          <div class="step try"><b>시도:</b> 실행 함수 시그니처에서 불필요한 포인터 인자를 줄이는 방향으로 리팩터링.</div>
+          <div class="step solve"><b>해결:</b> <code>int **pipe_lst</code>, <code>int *pid_lst</code> 구조로 전환하고 <code>cmd_idx</code> 기반 직접 인덱싱으로 통일. <code>pipe_lst[i][0]</code>이 i번째 파이프의 read end, <code>[1]</code>이 write end.</div>
+          <div class="step result"><b>효과:</b> FD 연결 규칙이 코드에 직접 드러나고 유지보수 난도가 낮아짐. waitpid도 pid 배열로 순회 가능.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/d7208a63" target="_blank">d7208a6</a> - FEAT : change pipe_lst from linked_list to int **</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b2e3a16a" target="_blank">b2e3a16</a> - FEAT : change pid_lst from linked_list to int*</li>
+            </ul>
+            <div class="files">srcs/pipe.c, srcs/execute.c, include/minishell.h</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 6. redirection/heredoc ========== -->
+      <section id="heredoc" class="section">
+        <h2>6) redirection/heredoc</h2>
+        <p class="section-intro">임시 파일 기반 heredoc 흐름과 redirection 실행 경로를 정리하며, 오류 경계와 파일 정합성을 다듬은 과정.</p>
+
+        <article class="card">
+          <h3>사례 A - heredoc 임시 파일 경로 초기 구현</h3>
+          <div class="step problem"><b>문제:</b> heredoc 입력 수집/종료 조건/경고 메시지 경로가 부재 또는 불완전.</div>
+          <div class="step try"><b>시도:</b> 초기에는 GNL로 구현했으나 <code>readline</code>이 히스토리·라인 편집을 지원하므로 전환.</div>
+          <div class="step solve"><b>해결:</b> <code>readline</code> 기반 라인 수집 → delimiter 매칭 → 임시 파일(<code>.heredoc_N</code>) 저장 흐름 구현. 임시 파일은 <code>cmd_cnt</code> 기반으로 고유 이름 생성.</div>
+          <div class="step result"><b>효과:</b> heredoc 기능의 실사용 가능한 기본 동작 정착.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/67142d3b" target="_blank">67142d3</a> - WIP : heredoc need to use readline</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5aee157d" target="_blank">5aee157</a> - FEAT : heredoc using readline & tmp_file (+48/-31줄)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/e8c6f686" target="_blank">e8c6f68</a> - REFACTOR : heredoc & header struct</li>
+            </ul>
+            <div class="files">srcs/heredoc.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - heredoc parent 실행으로 이동</h3>
+          <div class="step problem"><b>문제:</b> heredoc을 자식 프로세스에서 실행하면 시그널 처리, 에러 전파, tempfile 정리 책임이 불명확해짐. heredoc 중 Ctrl+C가 셸 전체에 영향.</div>
+          <div class="step try"><b>시도:</b> heredoc 입력을 parent에서 처리하고 결과 임시 파일만 자식에게 전달하는 방식으로 재설계.</div>
+          <div class="step solve"><b>해결:</b> <code>check_heredoc</code> 함수를 fork 이전 parent에서 호출. <code>close(0)</code> 후 heredoc 입력을 readline으로 수집, 완료 후 stdin 복원. heredoc 전용 시그널 핸들러(<code>signal_hdc.c</code>)로 Ctrl+C 시 안전 중단.</div>
+          <div class="step result"><b>효과:</b> heredoc 에러가 parent에서 즉시 감지되어 불필요한 fork 방지. Ctrl+C 시 heredoc만 중단되고 셸 프롬프트로 안전 복귀.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5cc15a87" target="_blank">5cc15a8</a> - FEAT : check_heredoc at parent && REFACTOR: signal handle (14파일, +157/-123줄)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/4245a6b1" target="_blank">4245a6b</a> - FIX : heredoc with readline in parent using close(0) && rollback ft_exit isatty condition</li>
+            </ul>
+            <div class="files">srcs/heredoc.c, srcs/heredoc_utils.c (신규), srcs/signal_hdc.c (신규), srcs/minishell.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - heredoc 메모리 누수 및 tempfile 정리</h3>
+          <div class="step problem"><b>문제:</b> heredoc 프로세스에서 readline으로 읽은 라인의 메모리 누수, 자식 종료 시 tempfile이 남아있는 문제, <code>redi_lst</code> 해제 누락.</div>
+          <div class="step solve"><b>해결:</b> readline 반환값을 매 라인마다 free, 자식 exit 시 <code>unlink</code>로 tempfile 삭제, <code>filter_one</code> 이후 <code>redi_lst</code> 클리어 추가. heredoc 라인의 newline 출력도 수정.</div>
+          <div class="step result"><b>효과:</b> Valgrind 기준 heredoc 관련 메모리 누수 제거. 반복 heredoc 실행 시 /tmp에 잔여 파일 없음.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/1e258ee4" target="_blank">1e258ee</a> - FIX : heredoc process memory leak && child exit unlink heredoc tempfile && clear redi_lst after filter_one (13파일, +110/-60줄)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/7aed196d" target="_blank">7aed196</a> - FIX : heredoc write newline</li>
+            </ul>
+            <div class="files">srcs/heredoc.c, srcs/builtin/ft_exit.c, srcs/execute.c, srcs/util_free.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 D - redirection 실행 경로 일원화 (do_redi)</h3>
+          <div class="step problem"><b>문제:</b> redirection 처리 로직이 분산되어 유지보수와 오류 추적이 어려움. append mode 동작 오류.</div>
+          <div class="step try"><b>시도:</b> redi 리스트 중심의 실행 함수(<code>do_redi</code>)로 통합.</div>
+          <div class="step solve"><b>해결:</b> 타입별 open(O_TRUNC/O_APPEND)/dup2 처리와 heredoc fd 매핑을 단일 흐름으로 통일. redi_lst 순회 후 사용 완료된 리스트를 즉시 해제.</div>
+          <div class="step result"><b>효과:</b> 리디렉션 동작의 중심 경로가 생겨 디버깅 지점이 명확해짐. <code>&gt;&gt;</code> append 모드 정상 동작.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b170fc5a" target="_blank">b170fc5</a> - FEAT : do_redi with redi_lst added</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/72c76e76" target="_blank">72c76e7</a> - FIX : delete redi_list after redirection</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/def40677" target="_blank">def4067</a> - FIX : append mode & set _ when not empty tkn_lst</li>
+            </ul>
+            <div class="files">srcs/redirection.c, srcs/redi_lst.c, include/minishell.h</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 7. 내장 명령어 (builtin) ========== -->
+      <section id="builtin" class="section">
+        <h2>7) 내장 명령어 (builtin)</h2>
+        <p class="section-intro">bash 동작을 충실히 재현하기 위해 7개 builtin을 구현. 특히 <code>cd</code>와 <code>exit</code>는 엣지 케이스 처리에 상당한 반복 수정이 필요했음.</p>
+
+        <article class="card">
+          <h3>사례 A - echo 구현 (-n 옵션, 출력 버퍼 이슈)</h3>
+          <div class="step problem"><b>문제:</b> <code>echo -n</code> 사용 시 <code>printf</code>의 버퍼가 flush되지 않아 리다이렉션 시 빈 파일이 생성됨. 인자 없는 <code>echo</code>에서 빈 줄 미출력.</div>
+          <div class="step solve"><b>해결:</b> <code>printf</code> 대신 <code>write</code>/<code>ft_putchar</code>를 사용하여 버퍼 의존성 제거. 인자 간 공백 처리 로직 수정.</div>
+          <div class="step result"><b>효과:</b> <code>echo -n hello > file</code>이 올바르게 "hello"를 기록. bash와 동일한 출력 동작.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/18665ff1" target="_blank">18665ff</a> - FEAT : builtin echo added</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/f3f6a976" target="_blank">f3f6a97</a> - FIX : echo use write instead printf when using option -n & output redirection, due to printf's buffer is not flushed, makes empty file</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/dcaf67f2" target="_blank">dcaf67f</a> - FIX : absence of space in echo due to printf -> ft_putchar</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/22760d16" target="_blank">22760d1</a> - FIX : ft_echo when non argument given fixed</li>
+            </ul>
+            <div class="files">srcs/builtin/ft_echo.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - cd 구현 (상대/절대/-/~/unset HOME, 14회 반복 수정)</h3>
+          <div class="step problem"><b>문제:</b> <code>cd</code>는 단순해 보이지만 <code>cd -</code>(이전 디렉터리), <code>cd ~</code>(HOME), <code>cd ""</code>(빈 문자열), <code>unset HOME</code> 후 <code>cd</code>, 상대경로의 <code>.</code>/<code>..</code> 처리, <code>//</code>(이중 슬래시) 등 엣지 케이스가 매우 많음.</div>
+          <div class="step try"><b>시도:</b> WIP 커밋 7회를 거치며 <code>handle_dash</code>, <code>handle_tilde</code>, <code>handle_slash</code>, <code>handle_dot</code>, <code>replace_dot</code> 등 하위 함수를 점진적으로 구현.</div>
+          <div class="step solve"><b>해결:</b> 경로를 구조체(<code>cd_info</code>)로 관리하고, 함수별 책임 분리. <code>unset PWD</code> 후 <code>cd</code> 시 <code>getcwd</code>로 현재 경로를 복구하고 PWD를 <code>export</code>. <code>update_cd_info</code>로 OLDPWD/PWD를 매번 갱신.</div>
+          <div class="step result"><b>효과:</b> <code>cd -</code>, <code>cd ~/Documents</code>, <code>cd ../../</code>, <code>unset HOME && cd</code> 등 bash와 동일한 동작 재현.</div>
+          <details>
+            <summary>근거 커밋/파일 (14회 반복 수정 중 주요 커밋)</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/3dd83a2e" target="_blank">3dd83a2</a> - WIP : built_in cd (초기)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b0af001c" target="_blank">b0af001</a> - FEAT : cd - handle_dot func done</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/f0e161f0" target="_blank">f0e161f</a> - FIX : cd - change relative path to absolute path when / & //</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/6f22ab3a" target="_blank">6f22ab3</a> - FEAT : ft_cd 'unset HOME' case</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/82232e09" target="_blank">82232e0</a> - FIX : change struct to include my_cwd, export PWD when unset PWD and exe minishell</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/850a4bed" target="_blank">850a4be</a> - FIX : ft_cd without handle_dot & slash</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/cf1d9bb5" target="_blank">cf1d9bb</a> - FIX : getcwd automatically allocate memory when size == 0</li>
+            </ul>
+            <div class="files">srcs/builtin/ft_cd.c, srcs/builtin/ft_cd_utils.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - exit 구현 (숫자 검증, 자원 정리, 컨텍스트별 출력)</h3>
+          <div class="step problem"><b>문제:</b> <code>exit</code>는 숫자 인자 검증(<code>LONG_MIN</code>/<code>LONG_MAX</code> 범위), 인자 개수 초과 시 에러 처리, 빈 문자열 인자(<code>exit ""</code>), 셸 내부 malloc 자원 전체 해제가 필요.</div>
+          <div class="step try"><b>시도:</b> 초기 구현 → 숫자 범위 오류 → <code>LONG_MIN</code> 상수 사용 → 빈 문자열 처리 → 자원 해제 순으로 6회 반복 수정.</div>
+          <div class="step solve"><b>해결:</b> <code>ft_atol</code>로 long 범위 검증, <code>exit ""</code>은 <code>non-numeric</code> 에러, 인자 2개 이상이면 에러 출력 후 종료하지 않음. <code>free_msh</code>로 전체 자원 해제 후 종료. parent에서만 "exit" 메시지 출력(<code>isatty</code> 조건에서 parent 컨텍스트 기준으로 변경).</div>
+          <div class="step result"><b>효과:</b> <code>exit 42</code>, <code>exit abc</code>, <code>exit 1 2</code>, <code>exit ""</code> 모두 bash와 동일하게 동작. Valgrind 기준 exit 경로 누수 없음.</div>
+          <details>
+            <summary>근거 커밋/파일 (주요 커밋)</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/a2cb1faa" target="_blank">a2cb1fa</a> - FEAT : ft_exit initial commit</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/add542db" target="_blank">add542d</a> - FEAT : ft_exit done</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/298322af" target="_blank">298322a</a> - FIX : compile error fixed -9223372036854775808 to LONG_MIN</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/1ac3cd56" target="_blank">1ac3cd5</a> - FIX : ft_exit errors - exit "" -> non_numeric, tmp에 문자열 미리 복사 후 활용</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/aa9ca230" target="_blank">aa9ca23</a> - FIX : builtin change exit_code && ft_exit is_numeric err</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/e06db6c8" target="_blank">e06db6c</a> - FIX : free when exit too many arg error</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/7e0a3be3" target="_blank">7e0a3be</a> - FIX : print exit at parent process (not isatty(0))</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/add1a2f8" target="_blank">add1a2f</a> - FIX : atol return type long</li>
+            </ul>
+            <div class="files">srcs/builtin/ft_exit.c, include/minishell.h</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 D - export 특수 케이스 (word splitting 예외)</h3>
+          <div class="step problem"><b>문제:</b> <code>export</code> 명령은 환경변수 확장 후에도 word splitting을 하면 안 되는 특수 케이스. 일반 명령처럼 분할하면 <code>export A="hello world"</code>가 <code>export A=hello</code> + <code>world</code>로 분리됨.</div>
+          <div class="step solve"><b>해결:</b> export 등 특수 builtin의 경우 word splitting을 건너뛰는 분기(<code>no split when special export case</code>)를 파서에 추가.</div>
+          <div class="step result"><b>효과:</b> <code>export VAR="hello world"</code>가 올바르게 환경변수에 반영됨.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/ed6fb273" target="_blank">ed6fb27</a> - FEAT : no split when special export case</li>
+            </ul>
+            <div class="files">srcs/parser.c, srcs/parser_word_split.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 E - 환경변수 특수 변수 ($?, $_) 구현</h3>
+          <div class="step problem"><b>문제:</b> <code>$?</code>(종료코드), <code>$_</code>(마지막 인자)가 구현되지 않아 셸 스크립트 호환성 부족. <code>$?$?</code> 연속 사용 시 파싱 오류.</div>
+          <div class="step solve"><b>해결:</b> <code>$?</code>를 <code>msh->exit_code</code>로, <code>$_</code>를 마지막 실행 명령의 마지막 인자로 매핑. 연속 특수 변수 파싱 로직 수정.</div>
+          <div class="step result"><b>효과:</b> <code>echo $?</code>, <code>echo $?$?</code>, <code>echo $_</code> 모두 bash와 동일하게 동작.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/e2ae15df" target="_blank">e2ae15d</a> - FIX : $?$?, add $_ to msh</li>
+            </ul>
+            <div class="files">srcs/parser.c, srcs/minishell.c, include/minishell.h</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 8. 메모리/자원 정리 ========== -->
+      <section id="resource" class="section">
+        <h2>8) 메모리/자원 정리</h2>
+        <p class="section-intro">종료/예외 경로에서 누수와 잘못된 close를 줄이기 위해 정리 함수를 분리하고 가드를 추가한 사례.</p>
+
+        <article class="card">
+          <h3>사례 A - free_msh: 셸 종료 시 전체 자원 일괄 해제</h3>
+          <div class="step problem"><b>문제:</b> 셸 종료 시 argv, paths, input, env, pipe_lst, pid_lst, token 리스트 등 여러 자원이 흩어져 있어 해제 누락이 빈번.</div>
+          <div class="step solve"><b>해결:</b> <code>free_msh</code> 함수를 도입하여 <code>t_msh</code> 구조체에 포함된 모든 자원을 한 번에 해제. <code>ft_exit</code>, 파이프 자식 종료, 메인 루프 종료 등 모든 exit 경로에서 호출.</div>
+          <div class="step result"><b>효과:</b> 종료 경로별 자원 해제 누락 방지. Valgrind definitely lost: 0 달성.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/8825937" target="_blank">8825937</a> - FEAT : free_msh before exit (5파일, +30/-14줄)</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/62b69606" target="_blank">62b6960</a> - FEAT : free at child process terminated by exit() fn</li>
+            </ul>
+            <div class="files">srcs/free_msh.c (신규), srcs/builtin/ft_exit.c, srcs/pipe.c, srcs/redirection.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - clear_tmp_std: stdio 복원 공통화</h3>
+          <div class="step problem"><b>문제:</b> 리다이렉션 후 원래 stdin/stdout을 복원하는 코드가 여러 곳에 중복. <code>close(-1)</code> 호출 시 경고 발생.</div>
+          <div class="step try"><b>시도:</b> close 전 fd 유효성 검사 추가.</div>
+          <div class="step solve"><b>해결:</b> <code>clear_tmp_std()</code> 함수로 통합하고, fd가 -1이 아닌 경우에만 <code>dup2</code>/<code>close</code>를 수행하도록 가드 적용.</div>
+          <div class="step result"><b>효과:</b> 중복 코드 감소, <code>close(-1)</code> 경고 제거, 종료 경로 안정성 향상.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/969449e2" target="_blank">969449e</a> - REFACTOR : close tmp_stds in clear_tmp_std()</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/cb37e19a" target="_blank">cb37e19</a> - FIX : warning for close(-1) in ft_exit()</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/9e23bf1c" target="_blank">9e23bf1</a> - FIX : close tmp_std when ft_exit() && check execve err</li>
+            </ul>
+            <div class="files">srcs/builtin/ft_exit.c, srcs/builtin/builtin_exe.c, srcs/builtin/builtin_exe_utils.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - child segfault 및 double free 수정</h3>
+          <div class="step problem"><b>문제:</b> 자식 프로세스에서 segfault 발생, <code>fst_path</code> double free, <code>ctrl_flag</code> 미초기화로 인한 예측 불가능한 동작.</div>
+          <div class="step solve"><b>해결:</b> segfault 원인(NULL 포인터 역참조)을 수정하고, <code>fst_path</code> 해제 후 NULL 할당으로 double free 방지, <code>ctrl_flag</code> 초기화를 execute 함수 진입부에 추가.</div>
+          <div class="step result"><b>효과:</b> 자식 프로세스의 메모리 안전성 확보. 비정상 종료 없이 에러 메시지만 출력.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5a11fd06" target="_blank">5a11fd0</a> - FIX : child segfault fixed</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b8ffef18" target="_blank">b8ffef1</a> - FIX : check exe_err at parent && double free fst_path && ctrl_flag uninitialized</li>
+            </ul>
+            <div class="files">srcs/execute.c, srcs/check_executable.c, srcs/exe_err.c, srcs/mk_path_argv.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 D - 코드 구조화 리팩토링 (파일 분리)</h3>
+          <div class="step problem"><b>문제:</b> <code>minishell.c</code>가 비대해져 유지보수 어려움. heredoc, util_free, 실행 함수 등이 한 파일에 혼재.</div>
+          <div class="step solve"><b>해결:</b> 기능 단위로 파일 분리: <code>heredoc.c</code> + <code>heredoc_utils.c</code> + <code>heredoc_update_line.c</code>, <code>util_free.c</code>, <code>exe_err.c</code> + <code>exe_prep.c</code> + <code>after_exe.c</code>, <code>signal.c</code> + <code>signal_hdc.c</code>. 반환값 규칙을 <code>0 = success</code>, <code>-1 = error</code>로 통일.</div>
+          <div class="step result"><b>효과:</b> 함수 당 책임이 명확해지고, norminette(42 코딩 규칙) 준수. 각 모듈을 독립적으로 수정 가능.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/2365a512" target="_blank">2365a51</a> - REFACTOR : file split heredoc.c util_free.c</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/19504d93" target="_blank">19504d9</a> - REFACTOR : file split && 0 -> success, -1 -> error</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/8ff280a0" target="_blank">8ff280a</a> - REFACTOR : redirection, execute, cd, exit</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/a37fa08d" target="_blank">a37fa08</a> - REFACTOR : extract heredoc fn from minishell.c && fix interpret_tkn</li>
+            </ul>
+            <div class="files">srcs/ 전체 (36개 소스 파일로 분리)</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 9. 오류 메시지/종료코드 ========== -->
+      <section id="error" class="section">
+        <h2>9) 오류 메시지/종료코드 일관성</h2>
+        <p class="section-intro">명령 실행 실패 이유를 구분하고 종료코드 규칙을 맞춰, 사용자/테스트 관점에서 예측 가능한 셸 동작을 확보.</p>
+
+        <article class="card">
+          <h3>사례 A - 실행 대상 검사 메시지 정비 (126/127 분기)</h3>
+          <div class="step problem"><b>문제:</b> 디렉터리/미존재 명령/권한 오류의 메시지와 코드 구분이 모호. <code>command not found</code>와 <code>No such file or directory</code>가 혼용.</div>
+          <div class="step try"><b>시도:</b> 실행 파일 유효성 검사 함수를 분리하고 분기 강화.</div>
+          <div class="step solve"><b>해결:</b> <code>stat</code>으로 디렉터리 여부(126), <code>access(F_OK)</code>로 존재 여부(127), <code>access(X_OK)</code>로 권한 여부(126)를 순차 검사. PATH 경로를 포함한 에러 메시지 출력.</div>
+          <div class="step result"><b>효과:</b> 실패 원인 파악 속도 향상, bash 테스터 기대값 일치도 개선.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/7b20bbff" target="_blank">7b20bbf</a> - FIX : is_directory | command not found</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/100fed3d" target="_blank">100fed3</a> - FEAT : exe err_msg with path</li>
+            </ul>
+            <div class="files">srcs/check_executable.c, srcs/exe_err.c, srcs/mk_path_argv.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 B - exit 출력 조건 정합성 (parent 컨텍스트)</h3>
+          <div class="step problem"><b>문제:</b> <code>exit</code> 메시지가 파이프라인 내 자식에서도 출력되어 bash와 다른 동작. <code>echo | exit</code> 실행 시 불필요한 "exit" 출력.</div>
+          <div class="step solve"><b>해결:</b> 출력 조건을 <code>isatty</code> 중심에서 부모 프로세스 컨텍스트 기준으로 정리. 단독 builtin으로 실행될 때만 "exit" 출력.</div>
+          <div class="step result"><b>효과:</b> 종료 메시지 동작이 bash와 일치.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/7e0a3be3" target="_blank">7e0a3be</a> - FIX : print exit at parent process (not isatty(0))</li>
+            </ul>
+            <div class="files">srcs/builtin/ft_exit.c</div>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>사례 C - 에러 처리 계층 체계화 (init_msh ~ execute)</h3>
+          <div class="step problem"><b>문제:</b> 초기화(<code>init_msh</code>)부터 실행까지 에러 발생 시 적절한 정리·종료가 이루어지지 않아 후속 상태가 오염.</div>
+          <div class="step solve"><b>해결:</b> <code>init_msh</code>, <code>lexer</code>, <code>parser</code>, <code>execute</code> 각 단계에서 실패 시 해당 단계까지 할당된 자원만 해제하고 에러 코드를 전파하는 계층 구조 도입.</div>
+          <div class="step result"><b>효과:</b> 어느 단계에서 실패하든 자원 누수 없이 깔끔하게 다음 입력 루프로 복귀.</div>
+          <details>
+            <summary>근거 커밋/파일</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/a44cd00e" target="_blank">a44cd00</a> - FEAT : error handle ...init_msh</li>
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/37231ff0" target="_blank">37231ff</a> - FEAT : error handle, free leak, refactor</li>
+            </ul>
+            <div class="files">srcs/init_msh.c, srcs/minishell.c, srcs/util_free.c, srcs/util_err.c</div>
+          </details>
+        </article>
+      </section>
+
+      <!-- ========== 10. parent 사전 검증 패턴 ========== -->
+      <section id="precheck" class="section">
+        <h2>10) parent 사전 검증 패턴</h2>
+        <p class="section-intro">프로젝트 전반에 걸쳐 반복 적용된 핵심 설계 원칙: <b>"실패할 수 있는 검증은 fork 이전 parent에서 수행한다."</b></p>
+
+        <article class="card">
+          <h3>적용 1 - ambiguous redirect 사전 검증 (check_redi)</h3>
+          <div class="step problem"><b>문제:</b> ambiguous redirect 오류가 자식에서 발견되면 에러 메시지 순서가 뒤섞이고, 부모가 이미 fork한 뒤라 자원 정리가 복잡해짐.</div>
+          <div class="step solve"><b>해결:</b> <code>ambig_flag</code>를 리다이렉션 리스트에 추가하고, fork 이전에 <code>check_redi</code>로 ambiguous 여부를 선제 검증. 실패 시 fork 자체를 하지 않음.</div>
+          <details>
+            <summary>근거 커밋</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b4973cc6" target="_blank">b4973cc</a> - FIX : add ambig flag to r_lst & check redirection err at parent (6파일, +56/-40줄)</li>
+            </ul>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>적용 2 - heredoc 입력 수집 parent 실행</h3>
+          <div class="step problem"><b>문제:</b> heredoc을 자식에서 실행하면 Ctrl+C 처리, 에러 전파, tempfile 정리 책임이 분산됨.</div>
+          <div class="step solve"><b>해결:</b> heredoc 입력 수집을 parent에서 수행(<code>check_heredoc</code>). 전용 시그널 핸들러로 Ctrl+C 시 안전 중단.</div>
+          <details>
+            <summary>근거 커밋</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/5cc15a87" target="_blank">5cc15a8</a> - FEAT : check_heredoc at parent (14파일, +157/-123줄)</li>
+            </ul>
+          </details>
+        </article>
+
+        <article class="card">
+          <h3>적용 3 - 실행 파일 유효성 parent 검사 (exe_err)</h3>
+          <div class="step problem"><b>문제:</b> 실행 불가능한 파일(디렉터리, 권한 없음, 미존재)에 대해 자식을 생성한 뒤 실패하면 불필요한 fork 비용과 복잡한 에러 처리 필요.</div>
+          <div class="step solve"><b>해결:</b> <code>exe_err</code>를 parent에서 호출하여 파일 유효성을 fork 전에 검사. 실패 시 에러 메시지 출력 후 fork 생략.</div>
+          <details>
+            <summary>근거 커밋</summary>
+            <ul class="commit-list">
+              <li><span class="badge verified">확실</span><a href="https://github.com/yeosu-bambada/minishell/commit/b8ffef18" target="_blank">b8ffef1</a> - FIX : check exe_err at parent && double free fst_path && ctrl_flag uninitialized (7파일, +77/-36줄)</li>
+            </ul>
+          </details>
+        </article>
+
+        <div class="foot">
+          이 패턴의 일관된 적용으로: (1) 에러 발생 위치가 parent로 통일되어 메시지·종료코드가 일관됨, (2) 불필요한 fork 비용 제거, (3) 자식 프로세스의 에러 처리 복잡도 대폭 감소.
+        </div>
+      </section>
+
+      <!-- ========== 전체 설계 철학 ========== -->
+      <section id="principle" class="section">
+        <h2>전체 설계 철학 (입력 -> 렉서 -> 파서 -> 준비 -> 실행 -> 정리)</h2>
+        <div class="step solve"><b>1. 입력</b> interactive/non-interactive 경계를 <code>isatty</code>로 먼저 분리해 루프 안정성을 확보. 매 루프마다 <code>reset_before_readline</code>으로 이전 상태를 일괄 초기화.</div>
+        <div class="step solve"><b>2. 렉서</b> 이중 연결 리스트 + 비트 플래그 기반 토큰화로 순회·삽입·타입 판별을 효율화. 구문 오류를 이 단계에서 탐지하여 후속 단계 진입 차단.</div>
+        <div class="step solve"><b>3. 파서</b> 환경변수 확장, word splitting, ambiguous redirect 탐지를 수행. export 등 특수 케이스의 분할 예외 처리.</div>
+        <div class="step solve"><b>4. 실행 준비</b> 오류를 부모에서 최대한 선차단 — ambiguous redirect, heredoc 입력, 실행 파일 유효성을 fork 이전에 검증.</div>
+        <div class="step solve"><b>5. 실행</b> 자식의 책임(dup2/execve)과 부모의 책임(wait/status 집계)을 분리. builtin 단독 실행은 fork 없이 부모에서 직접 수행.</div>
+        <div class="step solve"><b>6. 정리</b> <code>free_msh</code>로 전체 자원 일괄 해제, <code>clear_tmp_std</code>로 stdio 복원 공통화, heredoc tempfile <code>unlink</code>를 exit 경로별로 분리. Valgrind 기준 definitely lost: 0 달성.</div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
